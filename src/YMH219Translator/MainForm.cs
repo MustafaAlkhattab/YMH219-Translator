@@ -61,8 +61,8 @@ public sealed class MainForm : Form
         page.RowStyles.Add(new RowStyle(SizeType.Absolute, 92));
         page.RowStyles.Add(new RowStyle(SizeType.Absolute, 80));
         page.RowStyles.Add(new RowStyle(SizeType.Percent, 100));
-        page.RowStyles.Add(new RowStyle(SizeType.Absolute, 174));
-        page.RowStyles.Add(new RowStyle(SizeType.Absolute, 28));
+        page.RowStyles.Add(new RowStyle(SizeType.Absolute, 156));
+        page.RowStyles.Add(new RowStyle(SizeType.Absolute, 38));
         Controls.Add(page);
 
         page.Controls.Add(BuildHeader(), 0, 0);
@@ -196,10 +196,11 @@ public sealed class MainForm : Form
         {
             _characterCount.Text = $"0 / {MaximumTextLength}";
             _characterCount.ForeColor = Color.FromArgb(137, 151, 169);
-            _characterCount.AutoSize = true;
-            _characterCount.Anchor = AnchorStyles.Top | AnchorStyles.Right;
-            _characterCount.Location = new Point(card.Width - 90, 6);
-            titleRow.Resize += (_, _) => _characterCount.Location = new Point(titleRow.ClientSize.Width - _characterCount.Width, 6);
+            _characterCount.AutoSize = false;
+            _characterCount.Size = new Size(90, 22);
+            _characterCount.TextAlign = ContentAlignment.MiddleRight;
+            _characterCount.Location = new Point(titleRow.ClientSize.Width - _characterCount.Width - 4, 4);
+            titleRow.Resize += (_, _) => _characterCount.Location = new Point(titleRow.ClientSize.Width - _characterCount.Width - 4, 4);
             titleRow.Controls.Add(_characterCount);
         }
 
@@ -317,23 +318,31 @@ public sealed class MainForm : Form
 
     private Control BuildFooter()
     {
-        var footer = new Panel { Dock = DockStyle.Fill };
-        _status.Dock = DockStyle.Left;
-        _status.AutoSize = true;
+        var footer = new TableLayoutPanel
+        {
+            Dock = DockStyle.Fill,
+            ColumnCount = 2,
+            RowCount = 1,
+            BackColor = BackColor,
+            Margin = new Padding(0)
+        };
+        footer.ColumnStyles.Add(new ColumnStyle(SizeType.Percent, 72));
+        footer.ColumnStyles.Add(new ColumnStyle(SizeType.Percent, 28));
+        _status.Dock = DockStyle.Fill;
+        _status.AutoSize = false;
         _status.ForeColor = Color.FromArgb(71, 85, 105);
         _status.TextAlign = ContentAlignment.MiddleLeft;
-        _status.Padding = new Padding(2, 4, 0, 0);
-        footer.Controls.Add(_status);
+        _status.Padding = new Padding(2, 0, 0, 0);
+        footer.Controls.Add(_status, 0, 0);
 
         footer.Controls.Add(new Label
         {
-            Text = "Powered by MyMemory · İnternet bağlantısı gerekir",
-            Dock = DockStyle.Right,
-            AutoSize = true,
+            Text = "MyMemory API · İnternet gerekir",
+            Dock = DockStyle.Fill,
+            AutoSize = false,
             ForeColor = Color.FromArgb(137, 151, 169),
-            TextAlign = ContentAlignment.MiddleRight,
-            Padding = new Padding(0, 4, 0, 0)
-        });
+            TextAlign = ContentAlignment.MiddleRight
+        }, 1, 0);
         return footer;
     }
 
@@ -449,8 +458,19 @@ public sealed class MainForm : Form
         RefreshHistoryList();
         _sourceText.Clear();
         _translatedText.Clear();
-        await _historyStore.SaveAsync(_history, _formLifetime.Token);
-        SetStatus("Çeviri geçmişi silindi.", isError: false);
+        try
+        {
+            await _historyStore.SaveAsync(_history, _formLifetime.Token);
+            SetStatus("Çeviri geçmişi silindi.", isError: false);
+        }
+        catch (IOException)
+        {
+            SetStatus("Geçmiş ekrandan temizlendi; dosyaya kaydedilemedi.", isError: true);
+        }
+        catch (UnauthorizedAccessException)
+        {
+            SetStatus("Geçmiş ekrandan temizlendi; dosyaya erişim izni yok.", isError: true);
+        }
     }
 
     private void ShowHistoryEntry()
@@ -497,14 +517,16 @@ public sealed class MainForm : Form
         _status.ForeColor = isError ? Color.FromArgb(185, 28, 28) : Color.FromArgb(71, 85, 105);
     }
 
-    private static ComboBox CreateLanguageCombo() => new()
+    private static ComboBox CreateLanguageCombo()
     {
-        DropDownStyle = ComboBoxStyle.DropDownList,
-        Font = new Font("Segoe UI", 10F),
-        DataSource = Languages.ToList(),
-        DisplayMember = nameof(LanguageOption.Name),
-        ValueMember = nameof(LanguageOption.Code)
-    };
+        var combo = new ComboBox
+        {
+            DropDownStyle = ComboBoxStyle.DropDownList,
+            Font = new Font("Segoe UI", 10F)
+        };
+        combo.Items.AddRange(Languages);
+        return combo;
+    }
 
     private static void StyleCombo(ComboBox combo)
     {
